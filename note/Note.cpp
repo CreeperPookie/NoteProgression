@@ -13,6 +13,16 @@ using std::cerr;
 
 Note Note::invalid;
 
+bool Note::is_valid() const
+{
+	return *this != Note::invalid;
+}
+
+bool Note::is_invalid() const
+{
+	return !is_valid();
+}
+
 Note::Note() : note_type(NoteType::_), octave(std::numeric_limits<int>::max()) {}
 
 Note::Note(string note) : Note(std::move(note), Instrument::PLING) {}
@@ -138,6 +148,14 @@ void Note::offset_cents(const int cents)
 			this->cents = -(100 - this->cents);
 		}
 	}
+}
+
+void Note::round_cents()
+{
+	offset_cents(0);
+	if (this->cents <= -50) decrease_note();
+	else if (this->cents >= 50) increase_note();
+	this->cents = 0;
 }
 
 int Note::get_id() const

@@ -9,6 +9,7 @@ using std::vector;
 
 namespace Utility
 {
+	double clamp(double value, double min, double max);
 	int square(int x);
 	int64_t square(int64_t x);
 	uint64_t square(uint64_t x);

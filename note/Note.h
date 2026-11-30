@@ -21,6 +21,8 @@ public:
 	explicit Note(string note, Instrument instrument);
 	explicit Note(int key);
 	static Note invalid;
+	[[nodiscard]] bool is_valid() const;
+	[[nodiscard]] bool is_invalid() const;
 	[[nodiscard]] NoteType get_note_type() const;
 	void decrease_note();
 	void increase_note();
@@ -31,6 +33,9 @@ public:
 	[[nodiscard]] int get_cents() const;
 	void set_cents(int cents);
 	void offset_cents(int cents);
+	void round_cents();
+	[[nodiscard]] double get_velocity() const;
+	void set_velocity(double velocity);
 	[[nodiscard]] int get_id() const;
 	[[nodiscard]] Note clone() const;
 	[[nodiscard]] string to_string() const;

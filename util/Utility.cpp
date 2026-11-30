@@ -4,6 +4,13 @@
 
 #include "Utility.h"
 
+double Utility::clamp(const double value, const double min, const double max)
+{
+	if (value < min) return min;
+	else if (value > max) return max;
+	else return value;
+}
+
 int Utility::square(const int x)
 {
 	return x * x;

@@ -35,8 +35,22 @@ add_executable(NoteProgression
         note/random/RandomPattern.h
         note/random/RandomPatternSegment.cpp
         note/random/RandomPatternSegment.h
-        note/random/RandomData.h
-        util/OutputData.h
+		note/enums/VibratoMode.cpp
+		note/enums/VibratoMode.h
+        util/Constants.h
+        util/Constants.h
+		util/config/Config.cpp
+		util/config/Config.h
+		util/config/note/NoteConfig.cpp
+		util/config/note/NoteConfig.h
+		util/config/output/OutputConfig.cpp
+		util/config/output/OutputConfig.h
+		util/config/vibrato/VibratoConfig.cpp
+		util/config/vibrato/VibratoConfig.h
+		util/config/random/RandomConfig.cpp
+		util/config/random/RandomConfig.h
+		util/config/nbs/NBSConfig.cpp
+		util/config/nbs/NBSConfig.h
 )
 
 # fix linking errors

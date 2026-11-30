@@ -18,6 +18,11 @@ RandomPattern& RandomPattern::operator=(const std::string& new_pattern)
 	return *this;
 }
 
+bool RandomPattern::empty() const
+{
+	return pattern.empty();
+}
+
 void RandomPattern::add_segments_from_pattern(const std::string& pattern_string)
 {
 	for (const string& segment : Utility::split(pattern_string, ","))
