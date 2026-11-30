@@ -7,7 +7,6 @@ class Random
     std::mt19937 generator;
 public:
     Random();
-    // Prevent accidental copying (duplicating RNG state); allow moves.
     Random(const Random&) = delete;
     Random& operator=(const Random&) = delete;
     Random(Random&&) noexcept = delete;

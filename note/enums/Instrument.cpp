@@ -1,4 +1,9 @@
+#include <algorithm>
+#include <stdexcept>
+
 #include "Instrument.h"
+#include "Utility.h"
+#include "util/Constants.h"
 
 int Instrument::get_instrument_id() const
 {

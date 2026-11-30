@@ -1,10 +1,6 @@
 #pragma once
 
 #include <string>
-#include <algorithm>
-#include <stdexcept>
-
-#include "Utility.h"
 
 class GenerationMode
 {
@@ -24,7 +20,7 @@ public:
 	explicit operator bool() const = delete;
 	[[nodiscard]] int get_fade_id() const;
 	static GenerationMode get_generation_mode(std::string name);
-	bool is_random() const;
+	[[nodiscard]] bool is_random() const;
 	bool operator==(GenerationMode other_fade) const;
 	bool operator==(GenerationType other_fade_type) const;
 private:

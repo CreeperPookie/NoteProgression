@@ -3,16 +3,15 @@
 #include <cstring>
 #include <windows.h>
 
-#include "Error.h"
 #include "OutputData.h"
-#include "note/random/RandomData.h"
-#include "note/random/RandomPattern.h"
 #include "Utility.h"
+#include "note/random/RandomPattern.h"
 #include "util/BinaryFile.h"
+#include "util/error/Error.h"
 
 #include "note/Note.h"
-#include "note/Panning.h"
-#include "note/GenerationMode.h"
+#include "note/enums/GenerationMode.h"
+#include "note/enums/Panning.h"
 
 int main(int argc, char* argv[])
 {
@@ -539,10 +538,10 @@ bool is_argument(const string& argument, const string& base_value)
 	return is_argument(argument, std::initializer_list<std::string_view>{base_value});
 }
 
-// New: supports brace-lists like {"a","b"} directly
 bool is_argument(string argument, const std::initializer_list<std::string_view> base_values)
 {
 	std::string_view prefixes[] = { "-", "--", "/" };
+	Utility::replace_all(argument, "_", "-");
 	int prefix_index = -1;
 	for (const auto& prefix : prefixes)
 	{
@@ -550,31 +549,17 @@ bool is_argument(string argument, const std::initializer_list<std::string_view> 
 	}
 	if (constexpr std::size_t length = std::size(prefixes); prefix_index < 0 || prefix_index >= static_cast<int>(length)) return false;
 	argument = argument.substr(prefixes[prefix_index].size());
-	if (argument.find('_') != std::string::npos)
-	{
-		for (char& argument_char : argument)
-		{
-			if (argument_char == '_') argument_char = '-';
-		}
-	}
 	for (auto base_value_sv : base_values)
 	{
 		std::string base_value(base_value_sv);
-		if (base_value.find('_') != std::string::npos)
-		{
-			for (char& base_value_char : base_value)
-			{
-				if (base_value_char == '_') base_value_char = '-';
-			}
-		}
+		Utility::replace_all(base_value, "_", "-");
 		if (argument == base_value) return true;
 	}
 	return false;
 }
 
-// New: template that captures the array size N automatically (works with named arrays and temporary arrays)
 template <std::size_t N>
-bool is_argument(string argument, const char* const (&base_values)[N])
+bool NoteProgression::is_argument(string& argument, const char* const (&base_values)[N])
 {
 	std::string_view prefixes[] = { "-", "--", "/" };
 	int prefix_index = -1;
@@ -584,23 +569,11 @@ bool is_argument(string argument, const char* const (&base_values)[N])
 	}
 	if (constexpr std::size_t length = std::size(prefixes); prefix_index < 0 || prefix_index >= static_cast<int>(length)) return false;
 	argument = argument.substr(prefixes[prefix_index].size());
-	if (argument.find('_') != std::string::npos)
-	{
-		for (char& argument_char : argument)
-		{
-			if (argument_char == '_') argument_char = '-';
-		}
-	}
+	Utility::replace_all(argument, "_", "-");
 	for (std::size_t i = 0; i < N; ++i)
 	{
 		std::string base_value = base_values[i];
-		if (base_value.find('_') != std::string::npos)
-		{
-			for (char& base_value_char : base_value)
-			{
-				if (base_value_char == '_') base_value_char = '-';
-			}
-		}
+		Utility::replace_all(base_value, "_", "-");
 		if (argument == base_value) return true;
 	}
 	return false;
@@ -608,11 +581,14 @@ bool is_argument(string argument, const char* const (&base_values)[N])
 
 void print_help()
 {
+	// Base output
 	cout << "Notes are standard musical notes followed by a number for their respective octave (i.e. F#4) with an optionally specified cent value preceding it (i.e: C4+32c)" << endl;
 	cout << "Usage:" << endl;
 	cout << "-no-delay: disables the 5 second delay on completion; useful for scripting!" << endl;
-	cout << "-debug: enables debug mode, which outputs additional information about the generated progression" << endl;
-	cout << "-no-info: disables outputting any printed text other than the generated progression (unless exporting as NBS, in which case this will output nothing) " << endl;
+	cout << "-delay: sets the completion delay, in ms;" << endl;
+	cout << "\ta delay of 0 has the same effect as --no-delay" << endl;
+	cout << "-debug: enables debug output, which outputs additional information about the generated progression" << endl;
+	cout << "-no-info: disables outputting any printed text other than the generated progression (unless exporting as NBS, in which case this will output nothing)" << endl;
 	cout << "\tand errors to the console; useful for parsing output with a script" << endl;
 	cout << "-start: the first note to start the progression from (required)" << endl;
 	cout << "-end: the last note to end the progression to (required)" << endl;
@@ -635,12 +611,16 @@ void print_help()
 	cout << "\t\tthese can help smooth the randomness and feel more natural" << endl;
 	cout << "\tstatic: a generation type that outputs the same note repeatedly for the entire length of the progression" << endl;
 	cout << "\tuseful if you the instrument only needs a fade or is percussion!" << endl;
+
+	// Random options
 	cout << "Random note generation options:" << endl;
 	cout << "\t-random-segment-period: if generating notes randomly with random-linear or random-quadratic modes, this specifies the maximum length of each random segment;" << endl;
-	cout << "\t\tif specfied, the segment length will be constant to what you set (unless the last segment is longer than the target length, in which case it will be clamped appropriately)" << endl;
+	cout << "\t\tif specified, the segment length will be constant to what you set (unless the last segment is longer than the target length, in which case it will be clamped appropriately)" << endl;
 	cout << "\t\totherwise, this will be randomly chosen *for each segment* between 4 and 10, again not exceeding the total provided length;" << endl;
 	cout << "\t\tthis value cannot be greater than the total length of the progression minus any included base/end notes!" << endl;
-	cout << "\t\t-random-pitch: if generating notes randomly, this will give the random notes a random pitch within [-49, 50] cents" << endl;
+	cout << "-random-pitch: if generating notes randomly, this will give the random notes a random pitch within [-49, 50] cents" << endl;
+
+	// NBS
 	cout << "NBS options:" << endl;
 	cout << "-nbs: enables exporting as a Note Block Studio song (.nbs) instead of as text;" << endl;
 	cout << "\t-nbs also enables other arguments for exporting:" << endl;
@@ -650,6 +630,8 @@ void print_help()
 	cout << "-custom-instrument-index: if using a custom instrument, this specifies the index of the custom instrument to output as;" << endl;
 	cout << "\tif using the first custom instrument, this is actually implicit and automatically set;" << endl;
 	cout << "\tkeep in mind that the first custom instrument starts at index 0!" << endl;
+
+	// Velocity fading
 	cout << "Fade options:" << endl;
 	cout << "-fade-start: specifies the minimum velocity the fade should start from; cannot be lower than 1 or greater than 100!" << endl;
 	cout << "-fade-end: specifies the maximum velocity the fade should end on; cannot be less than one, less than the fade start percent, or greater than 100!" << endl;
@@ -660,6 +642,8 @@ void print_help()
 	cout << "\t\tcan be more effective for rapid build ups!" << endl;
 	cout << "\t\t-flip_fade_quadratic_functions: reverses the functions used for quadratic fade generation;" << endl;
 	cout << "\t\tthis has exactly the same effect as -flip_note_quadratic_functions, except for velocity generation instead" << endl;
+
+	// Panning
 	cout << "Panning options:" << endl;
 	cout << "-panning: specifies the type of panning to output as;" << endl;
 	cout << "\tleft_to_right: pans all the notes from the left channel to the right" << endl;

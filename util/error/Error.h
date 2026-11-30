@@ -54,7 +54,7 @@ public:
 	constexpr Error(const ErrorType error_type) : error(error_type) {}
 	constexpr operator ErrorType() const { return error; }
 	operator bool() const = delete;
-	int get_error_code() const;
+	[[nodiscard]] int get_error_code() const;
 	[[nodiscard]] std::string get_error_message() const;
 	static Error get_error_by_name(std::string name);
 	static int print_error(Error error, const std::string& extra);

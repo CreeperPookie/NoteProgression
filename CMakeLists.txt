@@ -8,29 +8,27 @@ set(CMAKE_CXX_FLAGS "-fno-builtin-round -O0 ${CMAKE_CXX_FLAGS} -std=c++${CMAKE_C
 set(CMAKE_CXX_STANDARD_LIBRARIES, "-lSDL2")
 set(CMAKE_EXE_LINKER_FLAGS "-static-libgcc -static-libstdc++ -static")
 
-include_directories(.)
-include_directories(note)
-include_directories(util)
+include_directories(. note util)
 
 add_executable(NoteProgression
-        note/GenerationMode.cpp
-        note/GenerationMode.h
-    note/Instrument.cpp
-    note/Instrument.h
-    note/Note.cpp
-    note/Note.h
-    note/NoteType.cpp
-    note/NoteType.h
-        note/Panning.cpp
-    note/Panning.h
-    util/BinaryFile.cpp
-    util/BinaryFile.h
-    NoteProgression.cpp
-    NoteProgression.h
+        note/enums/GenerationMode.cpp
+        note/enums/GenerationMode.h
+        note/enums/Instrument.cpp
+        note/enums/Instrument.h
+	    note/Note.cpp
+	    note/Note.h
+        note/enums/NoteType.cpp
+        note/enums/NoteType.h
+        note/enums/Panning.cpp
+        note/enums/Panning.h
+		util/NBSFile.cpp
+		util/NBSFile.h
+	    NoteProgression.cpp
+	    NoteProgression.h
         util/Utility.cpp
         util/Utility.h
-        Error.h
-        Error.cpp
+        util/error/Error.h
+        util/error/Error.cpp
         util/Random.cpp
         util/Random.h
         note/random/RandomPattern.cpp
@@ -40,7 +38,11 @@ add_executable(NoteProgression
         note/random/RandomData.h
         util/OutputData.h
 )
+
+# fix linking errors
+target_link_libraries(NoteProgression PRIVATE stdc++ pthread libucrtbase.a)
+
 add_test(NAME NoteProgressionTester
         COMMAND NoteProgressionTester)
-set(passRegex "^Success" "^All tests passed")
-set(failRegex "^Error" "^Unable parse all note tests!")
+set(passRegex "^Success" "^All tests passed!")
+set(failRegex "^Error" "^Unable to parse all note tests!")

@@ -1,10 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
-#include <algorithm>
-#include <stdexcept>
 
-#include "Utility.h"
+typedef uint8_t byte;
 
 class Instrument
 {

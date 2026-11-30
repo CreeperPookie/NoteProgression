@@ -1,11 +1,10 @@
 #pragma once
 
-#include <filesystem>
 #include <fstream>
 #include <string>
 
-#include "NoteType.h"
-#include "Instrument.h"
+#include "enums/Instrument.h"
+#include "enums/NoteType.h"
 
 using std::string;
 using std::endl;
@@ -15,7 +14,7 @@ class Note
 	NoteType note_type { "C" };
 	Instrument instrument = Instrument::PLING;
 	int octave;
-	int cents{ 0 };
+	int cents = 0;
 public:
 	Note();
 	explicit Note(string note);

@@ -1,4 +1,7 @@
+#include <algorithm>
+#include <stdexcept>
 #include "GenerationMode.h"
+#include "Utility.h"
 
 int GenerationMode::get_fade_id() const
 {

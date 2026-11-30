@@ -1,5 +1,6 @@
-#include "NoteType.h"
+#include <algorithm>
 #include <stdexcept>
+#include "NoteType.h"
 
 NoteType::NoteType(std::string note)
 {
@@ -62,18 +63,18 @@ NoteType::Notes NoteType::get_note() const
 
 void NoteType::decrease_note()
 {
-	int noteOrdinal = note;
-	if (noteOrdinal == 0) noteOrdinal = MAX;
-	else noteOrdinal--;
-	note = static_cast<Notes>(noteOrdinal);
+	int note_ordinal = note;
+	if (note_ordinal == 0) note_ordinal = MAX;
+	else note_ordinal--;
+	note = static_cast<Notes>(note_ordinal);
 }
 
 void NoteType::increase_note()
 {
-	int noteOrdinal = note;
-	if (noteOrdinal == MAX) noteOrdinal = 0;
-	else noteOrdinal++;
-	note = static_cast<Notes>(noteOrdinal);
+	int note_ordinal = note;
+	if (note_ordinal == MAX) note_ordinal = 0;
+	else note_ordinal++;
+	note = static_cast<Notes>(note_ordinal);
 }
 
 std::strong_ordering NoteType::operator<=>(const NoteType note_type) const

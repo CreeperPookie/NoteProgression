@@ -1,6 +1,6 @@
 #pragma once
 #include "Note.h"
-#include "NoteType.h"
+#include "../enums/NoteType.h"
 
 class RandomPatternSegment
 {
@@ -10,9 +10,9 @@ class RandomPatternSegment
 	int octave = 0;
 public:
 	RandomPatternSegment(std::string segment);
-	bool excludes() const;
-	bool has_octave() const;
-	NoteType get_note_type() const;
-	int get_octave() const;
-	bool matches(const Note& note) const;
+	[[nodiscard]] bool excludes() const;
+	[[nodiscard]] bool has_octave() const;
+	[[nodiscard]] NoteType get_note_type() const;
+	[[nodiscard]] int get_octave() const;
+	[[nodiscard]] bool matches(const Note& note) const;
 };
