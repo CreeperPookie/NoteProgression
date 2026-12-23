@@ -4,7 +4,7 @@
 #include <windows.h>
 
 #include "Utility.h"
-#include "enums/VibratoMode.h"
+#include "enums/Direction.h"
 #include "note/random/RandomPattern.h"
 #include "util/NBSFile.h"
 #include "util/error/Error.h"
@@ -17,9 +17,14 @@
 int main(const int argc, const char* argv[])
 {
 	auto note_progression = NoteProgression();
-	if (const int parse_result = note_progression.parse_arguments(argc, argv); parse_result != 0) return parse_result;
+	if (const int parse_result = note_progression.parse_arguments(argc, argv); parse_result != 0)
+	{
+		if (parse_result > 0) return parse_result;
+		else return 0; // negative codes shouldn't make a progression, such as printing help or version
+	}
 	if (const int validation_result = note_progression.validate_data(); validation_result != 0) return validation_result;
 	note_progression.main();
+	return 0;
 }
 
 bool NoteProgression::is_argument(const string& argument, const string& base_value)
@@ -91,7 +96,7 @@ void NoteProgression::print_help()
 	cout << "\tlinear: a generation type that changes the note key consistently over time; for example, for a full C scale: C, C#, D, D#, E, ..." << endl;
 	cout << "\tquadratic: a generation type that changes the note key increasingly over time; for example, for the same scale: C, E-3c, F#-35c, G4+14, ... C-40c, C-10c, C+1" << endl;
 	cout << "\t\tthis causes the per-note jumps start off extremely rapid, but significantly slow down toward the end;" << endl;
-	cout << "\t\t-flip_note_quadratic_functions: reverses the functions used for quadratic note generation, effectively flipping the order of the generation;" << endl;
+	cout << "\t\t-flip-note-quadratic-functions: reverses the functions used for quadratic note generation, effectively flipping the order of the generation;" << endl;
 	cout << "\t\tthis can be useful for making the outputted note progression have a different feel, such as *starting* with a large drop-off instead of slowly changing to it" << endl << endl;
 	cout << "\trandom: a generation type that generates notes randomly between the start and end note;" << endl;
 	cout << "\trandom-linear: similar to random, except instead of generating entirely random notes," << endl;
@@ -172,10 +177,19 @@ void NoteProgression::print_output(const std::vector<Note>& notes)
 
 int NoteProgression::parse_arguments(const int argument_count, const char** arguments)
 {
+	auto& note_config = this->config.get_note_config();
+	auto& vibrato_config = this->config.get_vibrato_config();
+	auto& nbs_config = this->config.get_nbs_config();
+	auto& random_config = this->config.get_random_config();
+	auto& output_config = this->config.get_output_config();
 	for (int index = 1; index < argument_count; index++)
 	{
-		string argument = arguments[index];
-		if (is_argument(argument, {"no-delay", "no-cooldown"}))
+		if (string argument = arguments[index]; is_argument(argument, "version"))
+		{
+			cout << "Note Progression v" << std::to_string(NOTE_PROGRESSION_VERSION) << endl;
+			return -2;
+		}
+		else if (is_argument(argument, {"no-delay", "no-cooldown"}))
 		{
 			if (this->config.is_delay_set() && this->config.get_delay() > 0) return Error::print_error(Error::INVALID_DELAY, "The completion delay cannot be set if the delay is disabled with " + argument + "!");
 			else this->config.set_delay(0);
@@ -190,78 +204,76 @@ int NoteProgression::parse_arguments(const int argument_count, const char** argu
 			if (converted_chars != strlen(delay_argument)) return Error::print_error(Error::INVALID_DELAY);
 			else if (this->config.get_delay() < 0) return Error::print_error(Error::DELAY_OUT_OF_RANGE);
 		}
-		else if (is_argument(argument, "debug")) config.get_output_config().set_debug(true);
-		else if (is_argument(argument, {"no-info", "no-log-info", "no-output-info"})) config.get_output_config().set_no_output(true);
+		else if (is_argument(argument, "debug")) output_config.set_debug(true);
+		else if (is_argument(argument, {"no-info", "no-log-info", "no-output-info"})) output_config.set_no_output(true);
 		else if (is_argument(argument, "help"))
 		{
 			print_help();
-			return 0;
+			return -1;
 		}
-		if (is_argument(argument, {"start", "start-note", "first-note"}))
+		else if (is_argument(argument, {"start", "start-note", "first-note"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_START_NOTE);
 			try
 			{
-				config.get_note_config().set_start(Note(arguments[++index]));
+				note_config.set_start(Note(arguments[++index]));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_NOTES);
 			}
-			continue;
 		}
-		if (is_argument(argument, {"end", "end-note", "last-note"}))
+		else if (is_argument(argument, {"end", "end-note", "last-note"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_END_NOTE);
 			try
 			{
-				this->config.get_note_config().set_end(Note(arguments[++index]));
+				note_config.set_end(Note(arguments[++index]));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_NOTES);
 			}
-			continue;
 		}
-		if (is_argument(argument, {"length", "count"}))
+		else if (is_argument(argument, {"length", "count"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_LENGTH);
 			const char* length_argument = arguments[++index];
 			size_t converted_chars;
 			try
 			{
-				this->config.get_note_config().set_length(std::stoi(string(length_argument), &converted_chars));
+				note_config.set_length(std::stoi(length_argument, &converted_chars));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_LENGTH);
 			}
 			if (converted_chars != strlen(length_argument)) return Error::print_error(Error::INVALID_LENGTH);
-			else if (this->config.get_note_config().get_length() < 1) return Error::print_error(Error::LENGTH_TOO_LOW);
+			else if (note_config.get_length() < 1) return Error::print_error(Error::LENGTH_TOO_LOW);
 		}
-		if (is_argument(argument, {"note-version", "nbs-version"}))
+		else if (is_argument(argument, {"note-version", "nbs-version"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_NBS_VERSION);
 			const char* nbs_version_argument = arguments[++index];
 			size_t converted_chars;
 			try
 			{
-				this->config.get_nbs_config().set_nbs_version(static_cast<byte>(std::stoi(string(nbs_version_argument), &converted_chars)));
+				nbs_config.set_nbs_version(static_cast<byte>(std::stoi(nbs_version_argument, &converted_chars)));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_NBS_VERSION);
 			}
 			if (converted_chars != strlen(nbs_version_argument)) return Error::print_error(Error::INVALID_NBS_VERSION);
-			else if (this->config.get_nbs_config().get_nbs_version() < LOWEST_SUPPORTED_NBS_VERSION || this->config.get_nbs_config().get_nbs_version() > HIGHEST_SUPPORTED_NBS_VERSION) return Error::print_error(Error::NBS_VERSION_NOT_SUPPORTED);
+			else if (nbs_config.get_nbs_version() < LOWEST_SUPPORTED_NBS_VERSION || nbs_config.get_nbs_version() > HIGHEST_SUPPORTED_NBS_VERSION) return Error::print_error(Error::NBS_VERSION_NOT_SUPPORTED);
 		}
-		if (is_argument(argument, {"vibrato", "vibrato-offset"}))
+		else if (is_argument(argument, {"vibrato", "vibrato-offset"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_VIBRATO);
 			if (const char* vibrato_argument = arguments[++index]; string(vibrato_argument) == "random")
 			{
-				this->config.get_vibrato_config().set_amount(this->config.get_random_config().get_random().get_random_int(1, 100));
-				if (!config.get_output_config().is_no_output()) cout << "Vibrato offset set to random value: " << this->config.get_vibrato_config().get_amount() << endl;
+				vibrato_config.set_amount(random_config.get_random().get_random_int(1, 100));
+				if (!output_config.is_no_output()) cout << "Vibrato offset set to random value: " << vibrato_config.get_amount() << endl;
 			}
 			else
 			{
@@ -269,193 +281,223 @@ int NoteProgression::parse_arguments(const int argument_count, const char** argu
 				size_t converted_chars_double = -1;
 				try
 				{
-					this->config.get_vibrato_config().set_amount(std::stoi(string(vibrato_argument), &converted_chars_int));
+					vibrato_config.set_amount(std::stoi(vibrato_argument, &converted_chars_int));
 				}
 				catch (std::invalid_argument &e)
 				{
-					this->config.get_vibrato_config().set_amount(static_cast<int>(std::round(std::stod(string(vibrato_argument), &converted_chars_double))));
+					vibrato_config.set_amount(static_cast<int>(std::round(std::stod(string(vibrato_argument), &converted_chars_double))));
 					if (converted_chars_double != strlen(vibrato_argument)) return Error::print_error(Error::INVALID_VIBRATO);
-					else this->config.get_vibrato_config().set_amount(static_cast<int>(std::round(this->config.get_vibrato_config().get_amount() * 100)));
+					else vibrato_config.set_amount(static_cast<int>(std::round(vibrato_config.get_amount() * 100)));
 				}
 				if (converted_chars_int != -1 && converted_chars_int != strlen(vibrato_argument)) return Error::print_error(Error::INVALID_VIBRATO);
-				else if (this->config.get_vibrato_config().get_amount() < 0) this->config.get_vibrato_config().set_amount(-this->config.get_vibrato_config().get_amount());
+				else if (vibrato_config.get_amount() < 0) vibrato_config.set_amount(-vibrato_config.get_amount());
 			}
 		}
-		if (is_argument(argument, "vibrato-start-note_mode"))
+		else if (is_argument(argument, "vibrato-start-note-mode"))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_VIBRATO_START_MODE);
-			string vibrato_start_mode = arguments[++index];
+			const string vibrato_start_mode = arguments[++index];
 			try
 			{
-				this->config.get_vibrato_config().set_start_mode(VibratoMode::get_vibrato_type_by_name(vibrato_start_mode));
-				if (this->config.get_vibrato_config().get_start_mode() == VibratoMode::BIDIRECTIONAL) throw std::invalid_argument("Vibrato start note_mode cannot be bidirectional");
+				vibrato_config.set_start_direction(Direction::get_by_name(vibrato_start_mode));
+				if (vibrato_config.get_start_direction() == Direction::BIDIRECTIONAL) throw std::invalid_argument("Vibrato start note_mode cannot be bidirectional");
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_VIBRATO_START_MODE);
 			}
 		}
-		if (is_argument(argument, "vibrato-direction"))
+		else if (is_argument(argument, "vibrato-direction"))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_VIBRATO_DIRECTION);
-			string vibrato_direction_argument = arguments[++index];
+			const string vibrato_direction_argument = arguments[++index];
 			try
 			{
-				this->config.get_vibrato_config().set_direction(VibratoMode::get_vibrato_type_by_name(vibrato_direction_argument));
+				vibrato_config.set_direction(Direction::get_by_name(vibrato_direction_argument));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_VIBRATO_DIRECTION);
 			}
 		}
-		if (is_argument(argument, {"vibrato-fade", "vibrato-distance", "vibrato-fade-distance"}))
+		else if (is_argument(argument, "vibrato-start-direction"))
+		{
+			if (argument_count == index + 1) return Error::print_error(Error::MISSING_VIBRATO_START_DIRECTION);
+			const string vibrato_direction_argument = arguments[++index];
+			try
+			{
+				vibrato_config.set_start_direction(Direction::get_by_name(vibrato_direction_argument));
+				if (vibrato_config.get_start_direction() == Direction::BIDIRECTIONAL) throw std::invalid_argument("Vibrato start direction can't be bidirectional");
+			}
+			catch (std::invalid_argument &e)
+			{
+				return Error::print_error(Error::INVALID_VIBRATO_START_DIRECTION);
+			}
+		}
+		else if (is_argument(argument, {"vibrato-fade", "vibrato-distance", "vibrato-fade-distance"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_VIBRATO_DISTANCE);
 			const char* vibrato_distance_argument = arguments[++index];
 			size_t converted_chars;
 			try
 			{
-				this->config.get_vibrato_config().set_fade_distance(std::stoi(string(vibrato_distance_argument), &converted_chars));
+				vibrato_config.set_fade_distance(std::stoi(vibrato_distance_argument, &converted_chars));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_VIBRATO_DISTANCE);
 			}
 			if (converted_chars != strlen(vibrato_distance_argument)) return Error::print_error(Error::INVALID_VIBRATO_DISTANCE);
-			else if (this->config.get_vibrato_config().get_fade_distance() < 1) return Error::print_error(Error::VIBRATO_DISTANCE_TOO_LOW);
+			else if (vibrato_config.get_fade_distance() < 1) return Error::print_error(Error::VIBRATO_DISTANCE_TOO_LOW);
 		}
-		if (is_argument(argument, "random-pitch")) this->config.get_random_config().set_enabled(true); // is_enabled
-		if (is_argument(argument, {"only-major", "random-only-major"})) this->config.get_random_config().set_pattern(RandomPattern("C,D,E,F,G,A,B"));
-		if (is_argument(argument, {"only-minor", "random-only-minor"})) this->config.get_random_config().set_pattern(RandomPattern("C#,D#,F#,G#,A#"));
-		if (is_argument(argument, {"random-pattern", "random-note-pattern"}))
+		else if (is_argument(argument, "random-pitch")) random_config.set_enabled(true); // is_enabled
+		else if (is_argument(argument, {"only-major", "random-only-major"})) random_config.set_pattern(RandomPattern("C,D,E,F,G,A,B"));
+		else if (is_argument(argument, {"only-minor", "random-only-minor"})) random_config.set_pattern(RandomPattern("C#,D#,F#,G#,A#"));
+		else if (is_argument(argument, {"random-pattern", "random-note-pattern"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_RANDOM_PATTERN);
 			try
 			{
-				this->config.get_random_config().set_pattern(RandomPattern(arguments[++index]));
+				random_config.set_pattern(RandomPattern(arguments[++index]));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_RANDOM_PATTERN);
 			}
 		}
-		if (is_argument(argument, {"random-period", "random-note-period", "random-segment-period", "random-note-segment-length", "random-note-segment-period"}))
+		else if (is_argument(argument, {"random-period", "random-note-period", "random-segment-period", "random-note-segment-length", "random-note-segment-period"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_RANDOM_PERIOD);
 			const char* random_segment_period_argument = arguments[++index];
 			size_t converted_chars;
 			try
 			{
-				this->config.get_random_config().set_segment_length(std::stoi(string(random_segment_period_argument), &converted_chars));
+				random_config.set_segment_length(std::stoi(random_segment_period_argument, &converted_chars));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_RANDOM_PERIOD);
 			}
 			if (converted_chars != strlen(random_segment_period_argument)) return Error::print_error(Error::INVALID_RANDOM_PERIOD);
-			else if (this->config.get_random_config().get_segment_length() < 1) return Error::print_error(Error::RANDOM_PERIOD_TOO_LOW);
-			else if (this->config.get_random_config().get_segment_length() > this->config.get_note_config().get_length()) return Error::print_error(Error::RANDOM_PERIOD_TOO_HIGH);
+			else if (random_config.get_segment_length() < 1) return Error::print_error(Error::RANDOM_PERIOD_TOO_LOW);
+			else if (random_config.get_segment_length() > note_config.get_length()) return Error::print_error(Error::RANDOM_PERIOD_TOO_HIGH);
 		}
-		if (is_argument(argument, {"note_mode", "note-note_mode"}))
+		else if (is_argument(argument, {"note_mode", "note-note_mode"}))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_NOTE_MODE);
-			string note_mode_argument = arguments[++index];
+			const string note_mode_argument = arguments[++index];
 			try
 			{
-				config.get_note_config().set_note_mode(GenerationMode::get_generation_mode(note_mode_argument));
+				note_config.set_note_mode(GenerationMode::get_generation_mode(note_mode_argument));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_NOTE_MODE);
 			}
 		}
-		if (is_argument(argument, "fade-start"))
+		else if (is_argument(argument, "fade-start"))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_FADE_START);
 			const char* fade_start_argument = arguments[++index];
-			size_t converted_chars;
-			this->config.get_note_config().set_fade_start(std::stoi(string(fade_start_argument), &converted_chars));
-			if (converted_chars != strlen(fade_start_argument)) return Error::print_error(Error::INVALID_FADE_START);
-			if (this->config.get_note_config().get_fade_start() < 1 || this->config.get_note_config().get_fade_start() > 100) return Error::print_error(Error::FADE_START_OUT_OF_RANGE);
+			try
+			{
+				note_config.set_fade_start(Utility::string_to_int(fade_start_argument));
+			}
+			catch (std::invalid_argument& e)
+			{
+				return Error::print_error(Error::INVALID_FADE_START);
+			}
+			if (note_config.get_fade_start() < 1 || note_config.get_fade_start() > 100) return Error::print_error(Error::FADE_START_OUT_OF_RANGE);
 		}
-		if (is_argument(argument, "fade-end"))
+		else if (is_argument(argument, "fade-end"))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_FADE_END);
 			const char* fade_end_argument = arguments[++index];
-			size_t converted_chars;
-			this->config.get_note_config().set_fade_end(std::stoi(string(fade_end_argument), &converted_chars));
-			if (converted_chars != strlen(fade_end_argument)) return Error::print_error(Error::INVALID_FADE_END);
-			if (this->config.get_note_config().get_fade_end() < 1 || this->config.get_note_config().get_fade_end() > 100) return Error::print_error(Error::FADE_END_OUT_OF_RANGE);
-		}
-		if (is_argument(argument, "fade-note_mode"))
-		{
-			if (argument_count == index + 1) return Error::print_error(Error::MISSING_FADE_MODE);
-			string fade_mode_argument = arguments[++index];
 			try
 			{
-				this->config.get_note_config().set_fade_mode(GenerationMode::get_generation_mode(fade_mode_argument));
+				note_config.set_fade_end(Utility::string_to_int(fade_end_argument));
+			}
+			catch (std::invalid_argument& e)
+			{
+				return Error::print_error(Error::INVALID_FADE_END);
+			}
+			if (note_config.get_fade_end() < 1 || note_config.get_fade_end() > 100) return Error::print_error(Error::FADE_END_OUT_OF_RANGE);
+		}
+		else if (is_argument(argument, {"fade-mode", "fade-note-mode"}))
+		{
+			if (argument_count == index + 1) return Error::print_error(Error::MISSING_FADE_MODE);
+			const string fade_mode_argument = arguments[++index];
+			try
+			{
+				note_config.set_fade_mode(GenerationMode::get_generation_mode(fade_mode_argument));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_FADE_MODE);
 			}
 		}
-		if (is_argument(argument, "instrument"))
+		else if (is_argument(argument, "instrument"))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_INSTRUMENT);
-			string instrument_argument = arguments[++index];
+			const string instrument_argument = arguments[++index];
 			try
 			{
-				this->config.get_note_config().set_instrument(Instrument::get_instrument(instrument_argument));
-				if (this->config.get_note_config().get_instrument() == Instrument::CUSTOM && this->config.get_nbs_config().get_custom_instrument_index() == -1) this->config.get_nbs_config().set_custom_instrument_index(0);
+				note_config.set_instrument(Instrument::get_instrument(instrument_argument));
+				if (note_config.get_instrument() == Instrument::CUSTOM && nbs_config.get_custom_instrument_index() == -1) nbs_config.set_custom_instrument_index(0);
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_INSTRUMENT);
 			}
 		}
-		if (is_argument(argument, "custom-instrument-index"))
+		else if (is_argument(argument, "custom-instrument-index"))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_CUSTOM_INSTRUMENT);
 		    string instrument_index_string = arguments[++index];
-		    size_t converted_chars;
-			this->config.get_nbs_config().set_custom_instrument_index(std::stoi(string(instrument_index_string), &converted_chars));
-			if (converted_chars != strlen(instrument_index_string.c_str()) || this->config.get_nbs_config().get_custom_instrument_index() < 0 || this->config.get_nbs_config().get_custom_instrument_index() > 255) return Error::print_error(Error::INVALID_CUSTOM_INSTRUMENT);
+		    try
+		    {
+		    	nbs_config.set_custom_instrument_index(Utility::string_to_int(instrument_index_string));
+		    }
+		    catch (std::invalid_argument& e)
+		    {
+		    	return Error::print_error(Error::INVALID_CUSTOM_INSTRUMENT);
+		    }
 		}
-		if (is_argument(argument, "panning"))
+		else if (is_argument(argument, "panning"))
 		{
 			if (argument_count == index + 1) return Error::print_error(Error::MISSING_PANNING_MODE);
-			string panning_argument = arguments[++index];
+			const string panning_argument = arguments[++index];
 			try
 			{
-				this->config.get_note_config().set_panning_mode(Panning::get_panning_type_by_name(panning_argument));
+				note_config.set_panning_mode(Panning::get_panning_type_by_name(panning_argument));
 			}
 			catch (std::invalid_argument &e)
 			{
 				return Error::print_error(Error::INVALID_PANNING_MODE);
 			}
 		}
-		if (is_argument(argument, { "flip-note-quadratic-functions", "reverse-note-quadratic-functions" }))
+		else if (is_argument(argument, { "flip-note-quadratic-functions", "reverse-note-quadratic-functions" }))
 		{
-			this->config.get_note_config().set_fade_quadratics_flipped(true);
-			if (config.get_note_config().get_note_mode() != GenerationMode::QUADRATIC)
+			note_config.set_note_quadratics_flipped(true);
+			if (note_config.get_note_mode() != GenerationMode::QUADRATIC)
 			{
-				if (!config.get_output_config().is_no_output()) cout << "quadratic note_mode will be enabled as it's required for flipping functions!" << endl;
-				config.get_note_config().set_note_mode(GenerationMode::QUADRATIC);
+				if (!output_config.is_no_output()) cout << "Quadratic note mode will be enabled as it's required for flipping functions!" << endl;
+				note_config.set_note_mode(GenerationMode::QUADRATIC);
 			}
 		}
-		if (is_argument(argument, { "flip-fade-quadratic-functions", "reverse-fade-quadratic-functions" }))
+		else if (is_argument(argument, { "flip-fade-quadratic-functions", "reverse-fade-quadratic-functions" }))
 		{
-			this->config.get_note_config().set_fade_quadratics_flipped(true);
-			if (this->config.get_note_config().get_fade_mode() != GenerationMode::QUADRATIC)
+			note_config.set_fade_quadratics_flipped(true);
+			if (note_config.get_fade_mode() != GenerationMode::QUADRATIC)
 			{
-				if (!config.get_output_config().is_no_output()) cout << "quadratic note_mode will be enabled as it's required for flipping functions!" << endl;
-				this->config.get_note_config().set_fade_mode(GenerationMode::QUADRATIC);
+				if (!output_config.is_no_output()) cout << "Quadratic fade mode will be enabled as it's required for flipping functions!" << endl;
+				note_config.set_fade_mode(GenerationMode::QUADRATIC);
 			}
 		}
-		if (is_argument(argument, "nbs")) this->config.get_nbs_config().set_nbs_version(HIGHEST_SUPPORTED_NBS_VERSION); // is_enabled
-		if (is_argument(argument, { "include-start-note", "include-base-note", "add-start-note" })) this->config.get_note_config().set_includes_start_note(true); // includes_start_note
-		if (is_argument(argument, { "include-end-note", "include-end-note", "add-end-note" })) this->config.get_note_config().set_includes_end_note(true); // includes_end_note
+		else if (is_argument(argument, "nbs")) nbs_config.set_nbs_version(HIGHEST_SUPPORTED_NBS_VERSION); // is_enabled
+		else if (is_argument(argument, { "include-start-note", "include-base-note", "add-start-note" })) note_config.set_includes_start_note(true); // includes_start_note
+		else if (is_argument(argument, { "include-end-note", "add-end-note" })) note_config.set_includes_end_note(true); // includes_end_note
+		else if (!output_config.is_no_output()) cout << "Warning: Unknown argument " << argument << endl;
 	}
 	return 0;
 }
@@ -463,29 +505,43 @@ int NoteProgression::parse_arguments(const int argument_count, const char** argu
 int NoteProgression::validate_data()
 {
 	auto& note_config = this->config.get_note_config();
-	if (note_config.get_note_mode().is_random() && !note_config.get_start().is_valid()) note_config.set_start(Note("A0"));
-	if (note_config.get_note_mode().is_random() && !note_config.get_end().is_valid()) note_config.set_end(Note("C8"));
+	const auto& output_config = this->config.get_output_config();
+	if (note_config.get_start().is_valid()) note_config.get_start().set_instrument(note_config.get_instrument());
+	if (note_config.get_end().is_valid()) note_config.get_end().set_instrument(note_config.get_instrument());
+	if (note_config.get_note_mode().is_random() && !note_config.get_start().is_valid())
+	{
+		note_config.set_start(Note("A0"));
+		note_config.get_start().set_instrument(note_config.get_instrument());
+	}
+	if (note_config.get_note_mode().is_random() && !note_config.get_end().is_valid())
+	{
+		note_config.set_end(Note("C8"));
+		note_config.get_end().set_instrument(note_config.get_instrument());
+	}
 	else if (note_config.get_note_mode() == GenerationMode::LINEAR && !note_config.get_end().is_valid() || note_config.get_start() == note_config.get_end())
 	{
 		note_config.set_note_mode(GenerationMode::STATIC);
-		if (!this->config.get_output_config().is_no_output() && this->config.get_output_config().is_debug()) cout << "End note not specified or duplicated, assuming static note generation!" << endl;
+		if (!output_config.is_no_output() && output_config.is_debug()) cout << "End note not specified or duplicated, assuming static note generation!" << endl;
 	}
 	if (note_config.get_length() == -1) return Error::print_error(Error::MISSING_LENGTH);
 	int offset = 2;
 	if (note_config.includes_start_note()) offset--;
 	if (note_config.includes_end_note()) offset--;
 	const auto& nbs_config = this->config.get_nbs_config();
-	if (nbs_config.get_nbs_version() < 4 && note_config.get_panning_mode() != Panning::PAN_NONE && !config.get_output_config().is_no_output()) cout << "Warning: Panning note_mode was specified for NBS version " << nbs_config.get_nbs_version() << " that doesn't support note panning!";
-	if (nbs_config.get_nbs_version() < 4 && (note_config.get_fade_start() == -1 || note_config.get_fade_end() == -1) && !config.get_output_config().is_no_output()) cout << "Warning: Note fade was specified for NBS version " << nbs_config.get_nbs_version() << " that doesn't support note velocity!";
-	if (config.get_note_config().get_length() + (2 - offset) < 2) return Error::print_error(Error::MISSING_LENGTH);
-	else if (note_config.get_instrument() == Instrument::CUSTOM && nbs_config.get_custom_instrument_index() == -1) return Error::print_error(Error::CUSTOM_INSTRUMENT_INDEX_REQUIRED); // with the 0 fallback, this really shouldn't happen
-	else if (note_config.get_instrument().get_instrument_id() >= Instrument::get_max_instruments(nbs_config.get_nbs_version())) return Error::print_error(Error::INVALID_NBS_VERSION_INSTRUMENT);
-	else if (nbs_config.get_custom_instrument_index() >= Instrument::get_max_custom_instruments(nbs_config.get_nbs_version())) return Error::print_error(Error::CUSTOM_INSTRUMENT_OUT_OF_RANGE, "Maximum instruments: " + std::to_string(Instrument::get_max_instruments(nbs_config.get_nbs_version())) + "(indexes start at 0)");
-	else if ((note_config.get_fade_start() == -1) != (note_config.get_fade_end() == -1)) return Error::print_error(Error::MISSING_FADE_RANGE);// Check if only one fade percentage is specified
-	else if (!nbs_config.is_enabled() && ((note_config.get_fade_start() != -1 || note_config.get_fade_end() != -1) || note_config.get_panning_mode() != Panning::PAN_NONE || nbs_config.get_custom_instrument_index() > -1)) return Error::print_error(Error::MISSING_NBS_EXPORT);
-	if (config.get_note_config().get_note_mode() != GenerationMode::QUADRATIC && note_config.is_note_quadratics_flipped()) return Error::print_error(Error::NOTE_MODE_NOT_QUADRATIC);
+	if (note_config.get_length() + (2 - offset) < 2) return Error::print_error(Error::MISSING_LENGTH);
+	if (nbs_config.is_enabled())
+	{
+			if (nbs_config.get_nbs_version() < 4 && note_config.get_panning_mode() != Panning::PAN_NONE && !output_config.is_no_output()) cout << "Warning: Panning note_mode was specified for NBS version " << nbs_config.get_nbs_version() << " that doesn't support note panning!";
+        	if (nbs_config.get_nbs_version() < 4 && (note_config.get_fade_start() == -1 || note_config.get_fade_end() == -1) && !output_config.is_no_output()) cout << "Warning: Note fade was specified for NBS version " << nbs_config.get_nbs_version() << " that doesn't support note velocity!";
+        	if (note_config.get_instrument() == Instrument::CUSTOM && nbs_config.get_custom_instrument_index() == -1) return Error::print_error(Error::CUSTOM_INSTRUMENT_INDEX_REQUIRED); // with the 0 fallback, this really shouldn't happen
+        	else if (nbs_config.is_enabled() && note_config.get_instrument().get_instrument_id() >= Instrument::get_max_instruments(nbs_config.get_nbs_version())) return Error::print_error(Error::INVALID_NBS_VERSION_INSTRUMENT);
+        	else if (nbs_config.get_custom_instrument_index() >= Instrument::get_max_custom_instruments(nbs_config.get_nbs_version())) return Error::print_error(Error::CUSTOM_INSTRUMENT_OUT_OF_RANGE, "Maximum instruments: " + std::to_string(Instrument::get_max_instruments(nbs_config.get_nbs_version())) + "(indexes start at 0)");
+        	else if ((note_config.get_fade_start() == -1) != (note_config.get_fade_end() == -1)) return Error::print_error(Error::MISSING_FADE_RANGE);// Check if only one fade percentage is specified
+	}
+	else if ((note_config.get_fade_start() != 100 && note_config.get_fade_end() != 100) || note_config.get_panning_mode() != Panning::PAN_NONE || nbs_config.get_custom_instrument_index() > -1) return Error::print_error(Error::MISSING_NBS_EXPORT);
+	if (note_config.get_note_mode() != GenerationMode::QUADRATIC && note_config.is_note_quadratics_flipped()) return Error::print_error(Error::NOTE_MODE_NOT_QUADRATIC);
 	if (note_config.get_fade_mode() != GenerationMode::QUADRATIC && note_config.is_fade_quadratics_flipped()) return Error::print_error(Error::FADE_MODE_NOT_QUADRATIC);
-	if (!config.get_note_config().get_note_mode().is_random() && this->config.get_random_config().is_enabled()) return Error::print_error(Error::MISSING_RANDOM);
+	if (!note_config.get_note_mode().is_random() && this->config.get_random_config().is_enabled()) return Error::print_error(Error::MISSING_RANDOM);
 	return 0;
 }
 
@@ -664,13 +720,12 @@ vector<Note> NoteProgression::get_note_progression(const Note& segment_start, co
 
 void NoteProgression::apply_vibrato(vector<Note>& notes)
 {
-	double start_vibrato;
+	double start_vibrato = 0;
 	auto& vibrato_config = this->config.get_vibrato_config();
-	if (vibrato_config.get_fade_distance() <= 2) start_vibrato = vibrato_config.get_start_mode() == VibratoMode::POSITIVE ? vibrato_config.get_amount() : -vibrato_config.get_amount();
-	else if (vibrato_config.get_start_mode() == VibratoMode::POSITIVE) start_vibrato = vibrato_config.get_amount();
-	else if (vibrato_config.get_start_mode() == VibratoMode::NEGATIVE) start_vibrato = -vibrato_config.get_amount();
-	else start_vibrato = 0;
-	const double end_vibrato = start_vibrato != 0 ? -vibrato_config.get_amount() : vibrato_config.get_amount();
+	if (vibrato_config.get_fade_distance() <= 2 && vibrato_config.get_start_direction() != Direction::NONE) start_vibrato = vibrato_config.get_start_direction() == Direction::POSITIVE ? vibrato_config.get_amount() : -vibrato_config.get_amount();
+	else if (vibrato_config.get_start_direction() == Direction::POSITIVE) start_vibrato = vibrato_config.get_amount();
+	else if (vibrato_config.get_start_direction() == Direction::NEGATIVE) start_vibrato = -vibrato_config.get_amount();
+	const double end_vibrato = vibrato_config.get_direction() == Direction::NEGATIVE ? -vibrato_config.get_amount() : vibrato_config.get_amount();
 	bool reached_end = false;
 	for (int64_t i = 0; i < notes.size(); i++)
 	{
@@ -693,9 +748,7 @@ void NoteProgression::main()
 	auto& note_config = this->config.get_note_config();
 	if (note_config.includes_start_note()) offset--;
 	if (note_config.includes_end_note()) offset--;
-	config.get_note_config().get_start().set_instrument(note_config.get_instrument());
-	note_config.get_end().set_instrument(note_config.get_instrument());
-	std::vector<Note> notes = get_note_progression(config.get_note_config().get_start(), config.get_note_config().get_end(), config.get_note_config().get_length(), offset);
+	vector<Note> notes = get_note_progression(note_config.get_start(), note_config.get_end(), note_config.get_length(), offset);
 	auto& output_config = config.get_output_config();
 	if (auto& vibrato_config = this->config.get_vibrato_config(); vibrato_config.get_amount() > 0)
 	{

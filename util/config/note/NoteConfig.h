@@ -1,5 +1,7 @@
 #pragma once
+
 #include "Note.h"
+#include "enums/Direction.h"
 #include "enums/GenerationMode.h"
 #include "enums/Panning.h"
 
@@ -20,9 +22,9 @@ class NoteConfig
 	bool flip_fade_quadratics = false;
 public:
 	explicit NoteConfig() = default;
-	[[nodiscard]] Note get_start() const;
+	[[nodiscard]] Note& get_start();
 	void set_start(const Note& start);
-	[[nodiscard]] Note get_end() const;
+	[[nodiscard]] Note& get_end();
 	void set_end(const Note& end);
 	[[nodiscard]] int get_length() const;
 	void set_length(int length);

@@ -108,7 +108,7 @@ void NBSFile::fill_header()
 	}
 }
 
-void NBSFile::write_note(Note& note, int index)
+void NBSFile::write_note(Note& note, const int index)
 {
 	double extended_semitones = 0;
 	bool out_of_range = false;
@@ -127,7 +127,7 @@ void NBSFile::write_note(Note& note, int index)
 		                             ? note.get_instrument().get_instrument_id()
 		                             : Instrument::MAX_VANILLA + 1 + custom_instrument_index)); // Set instrument
 	if (version < 4) note.round_cents();
-	NoteConfig note_config = config->get_note_config();
+	NoteConfig& note_config = config->get_note_config();
 	const OutputConfig& output_config = config->get_output_config();
 	RandomConfig& random_config = config->get_random_config();
 	if (!output_config.is_no_output() && output_config.is_debug()) std::cout << (note < Note("C9")) << ", " << (note > Note("C8")) << endl;
@@ -138,13 +138,13 @@ void NBSFile::write_note(Note& note, int index)
 		if (!output_config.is_no_output() && output_config.is_debug()) cout << "note is in lower extended range" << endl;
 		const auto new_note = Note("A0");
 		write_byte(new_note.get_id());
-		// NBS v5 note key is limited to 0-87, meaning we have to set to A0/C8 and adjust with pitch
+		// NBS's note key is limited to 0-87, meaning we have to set to A0/C8 and adjust with pitch
 		extended_semitones = new_note.compare(note);
 	}
 	else if (note < Note("C9") && note > Note("C8"))
 	{
 		if (!output_config.is_no_output() && output_config.is_debug()) cout << "note is in upper extended range" << endl;
-		auto new_note = Note("C8");
+		const auto new_note = Note("C8");
 		write_byte(new_note.get_id());
 		extended_semitones = new_note.compare(note);
 	}

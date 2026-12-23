@@ -38,6 +38,8 @@ std::string Error::get_error_message() const
 		case INVALID_VIBRATO_START_MODE: return "The provided vibrato start mode argument is not valid!";
 		case MISSING_VIBRATO_DIRECTION: return "The provided vibrato direction argument wasn't specified!";
 		case INVALID_VIBRATO_DIRECTION: return "The provided vibrato direction argument isn't valid!";
+		case MISSING_VIBRATO_START_DIRECTION: return "The provided vibrato start direction argument wasn't specified!";
+		case INVALID_VIBRATO_START_DIRECTION: return "The provided vibrato start direction argument isn't valid!";
 		case MISSING_VIBRATO_DISTANCE: return "The provided vibrato distance argument wasn't specified!";
 		case INVALID_VIBRATO_DISTANCE: return "The provided vibrato distance argument isn't valid!";
 		case VIBRATO_DISTANCE_TOO_LOW: return "The provided vibrato distance argument is too low!";
@@ -100,6 +102,8 @@ Error Error::get_error_by_name(std::string name)
 	else if (name == "INVALID_VIBRATO_START_MODE") return INVALID_VIBRATO_START_MODE;
 	else if (name == "MISSING_VIBRATO_DIRECTION") return MISSING_VIBRATO_DIRECTION;
 	else if (name == "INVALID_VIBRATO_DIRECTION") return INVALID_VIBRATO_DIRECTION;
+	else if (name == "MISSING_VIBRATO_START_DIRECTION") return MISSING_VIBRATO_START_DIRECTION;
+	else if (name == "INVALID_VIBRATO_START_DIRECTION") return INVALID_VIBRATO_START_DIRECTION;
 	else if (name == "MISSING_VIBRATO_DISTANCE") return MISSING_VIBRATO_DISTANCE;
 	else if (name == "INVALID_VIBRATO_DISTANCE") return INVALID_VIBRATO_DISTANCE;
 	else if (name == "VIBRATO_DISTANCE_TOO_LOW") return VIBRATO_DISTANCE_TOO_LOW;

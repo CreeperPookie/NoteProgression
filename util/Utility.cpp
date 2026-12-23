@@ -4,6 +4,8 @@
 
 #include "Utility.h"
 
+#include <stdexcept>
+
 double Utility::clamp(const double value, const double min, const double max)
 {
 	if (value < min) return min;
@@ -59,4 +61,18 @@ vector<std::string> Utility::split(const std::string& input, const std::string& 
 	}
 	tokens.push_back(input.substr(last_match));
 	return tokens;
+}
+
+int Utility::string_to_int(const string& input, const bool use_full_string)
+{
+	size_t converted;
+	if (const int output = std::stoi(input, &converted); use_full_string && converted != input.length()) throw std::invalid_argument("Converted string is not entirely an integer");
+	else return output;
+}
+
+double Utility::string_to_double(const string& input, const bool use_full_string)
+{
+	size_t converted;
+	if (const double output = std::stod(input, &converted); use_full_string && converted != input.length()) throw std::invalid_argument("Converted string is not entirely a double");
+	else return output;
 }

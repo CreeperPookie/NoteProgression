@@ -15,7 +15,7 @@ Note Note::invalid;
 
 bool Note::is_valid() const
 {
-	return *this != Note::invalid;
+	return *this != invalid;
 }
 
 bool Note::is_invalid() const
@@ -27,7 +27,7 @@ Note::Note() : note_type(NoteType::_), octave(std::numeric_limits<int>::max()) {
 
 Note::Note(string note) : Note(std::move(note), Instrument::PLING) {}
 
-Note::Note(string note, const Instrument instrument) : instrument(instrument)
+Note::Note(string note, const Instrument& instrument) : instrument(instrument)
 {
 	std::ranges::transform(note, note.begin(), toupper);
 	string base;
@@ -94,7 +94,7 @@ Instrument Note::get_instrument() const
 	return instrument;
 }
 
-void Note::set_instrument(const Instrument instrument)
+void Note::set_instrument(const Instrument& instrument)
 {
 	this->instrument = instrument;
 }
@@ -168,30 +168,29 @@ int Note::get_id() const
 
 Note Note::clone() const
 {
-	auto clone = Note(note_type.get_name() + std::to_string(octave));
-	clone.set_cents(this->cents);
+	auto clone = Note(to_string());
 	clone.set_instrument(this->instrument);
 	return clone;
 }
 
 string Note::to_string() const
 {
-	return note_type.get_name() + std::to_string(octave) + (this->cents <= 0 ? "" : "+") + (this->cents == 0 ? "" : std::to_string(this->cents) + "c");
+	return note_type.get_name() + std::to_string(octave) + (this->cents != 0 ? (this->cents > 0 ? "+" : "") + std::to_string(this->cents) + "c" : "");
 }
 
-std::strong_ordering Note::operator<=>(const Note note) const
+std::strong_ordering Note::operator<=>(const Note& note) const
 {
 	if (this->octave != note.octave) return this->octave <=> note.octave;
 	else if (this->get_note_type() != note.get_note_type()) return this->get_note_type() <=> note.get_note_type();
 	else return this->cents <=> note.cents;
 }
 
-bool Note::operator==(const Note note) const
+bool Note::operator==(const Note& note) const
 {
 	return this->equals(note);
 }
 
-double Note::compare(const Note note) const
+double Note::compare(const Note& note) const
 {
 	if (*this == note) return 0;
 	const int this_semitones = (octave * 12) + note_type.get_ordinal();
@@ -200,12 +199,12 @@ double Note::compare(const Note note) const
 	return other_semitones - this_semitones + (cents_difference / 100.0);
 }
 
-bool Note::equals(const Note note) const
+bool Note::equals(const Note& note) const
 {
 	return equals_ignore_pitch(note) && cents == note.cents;
 }
 
-bool Note::equals_ignore_pitch(const Note note) const
+bool Note::equals_ignore_pitch(const Note& note) const
 {
 	return note_type == note.note_type && octave == note.octave && instrument == note.instrument;
 }

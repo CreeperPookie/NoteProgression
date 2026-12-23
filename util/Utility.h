@@ -17,4 +17,6 @@ namespace Utility
 	bool is_near(double value, double comparison, double total_tolerance);
 	void replace_all(string& input, const string& search, const string& replacement);
 	vector<string> split(const std::string& input, const string& delimiter = ",");
+	int string_to_int(const string& input, bool use_full_string = true);
+	double string_to_double(const string& input, bool use_full_string = true);
 }

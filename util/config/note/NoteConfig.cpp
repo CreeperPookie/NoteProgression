@@ -1,6 +1,6 @@
 #include "NoteConfig.h"
 
-Note NoteConfig::get_start() const
+Note& NoteConfig::get_start()
 {
 	return start;
 }
@@ -10,7 +10,7 @@ void NoteConfig::set_start(const Note& start)
 	this->start = start;
 }
 
-Note NoteConfig::get_end() const
+Note& NoteConfig::get_end()
 {
 	return end;
 }
@@ -127,5 +127,5 @@ bool NoteConfig::is_fade_quadratics_flipped() const
 
 void NoteConfig::set_fade_quadratics_flipped(const bool flipped)
 {
-	this->flip_note_quadratics = flipped;
+	this->flip_fade_quadratics = flipped;
 }

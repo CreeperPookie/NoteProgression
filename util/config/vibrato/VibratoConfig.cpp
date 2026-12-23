@@ -20,22 +20,22 @@ void VibratoConfig::set_fade_distance(const int fade_distance)
 	this->fade_distance = fade_distance;
 }
 
-VibratoMode VibratoConfig::get_start_mode() const
+Direction VibratoConfig::get_start_direction() const
 {
 	return start_mode;
 }
 
-void VibratoConfig::set_start_mode(const VibratoMode mode)
+void VibratoConfig::set_start_direction(const Direction mode)
 {
 	this->start_mode = mode;
 }
 
-VibratoMode VibratoConfig::get_direction() const
+Direction VibratoConfig::get_direction() const
 {
 	return direction;
 }
 
-void VibratoConfig::set_direction(const VibratoMode mode)
+void VibratoConfig::set_direction(const Direction mode)
 {
 	this->direction = mode;
 }

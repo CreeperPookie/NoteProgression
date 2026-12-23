@@ -35,8 +35,8 @@ add_executable(NoteProgression
         note/random/RandomPattern.h
         note/random/RandomPatternSegment.cpp
         note/random/RandomPatternSegment.h
-		note/enums/VibratoMode.cpp
-		note/enums/VibratoMode.h
+		note/enums/Direction.cpp
+		note/enums/Direction.h
         util/Constants.h
         util/Constants.h
 		util/config/Config.cpp
